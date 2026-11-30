@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store';
 import { CANALES, PROGRAMAS, SIN_PROGRAMA, nombrePrograma } from '@/lib/domain/catalogos';
 import type { Canal, MedioContacto } from '@/lib/domain/tipos';
 
-const VACIO = { nombres: '', apellidos: '', correo: '', telefono: '', programa: '', medio: 'whatsapp' as MedioContacto, canal: '' as Canal | '', mensaje: '', acepta: false };
+const VACIO = { nombres: '', apellidos: '', correo: '', telefono: '', programa: '', medio: 'whatsapp' as MedioContacto, canal: '' as Canal | '', mensaje: '', acepta: false, promociones: false };
 const MEDIOS: { id: MedioContacto; texto: string; icono: ReactNode }[] = [
   { id: 'whatsapp', texto: 'WhatsApp', icono: <MessageCircle size={16} /> },
   { id: 'correo', texto: 'Correo', icono: <Mail size={16} /> },
@@ -44,7 +44,7 @@ export default function Formulario({ programaInicial = '' }: { programaInicial?:
       const r = await registrar({
         nombres: f.nombres.trim(), apellidos: f.apellidos.trim(), correo: f.correo.trim().toLowerCase(),
         telefono: f.telefono.replace(/\D/g, ''), programa: f.programa, medio: f.medio,
-        canal: (f.canal || 'Web') as Canal, mensaje: f.mensaje.trim() || undefined,
+        canal: (f.canal || 'Web') as Canal, mensaje: f.mensaje.trim() || undefined, promociones: f.promociones,
       });
       setListo({ id: r.id, nombre: f.nombres.trim().split(' ')[0], correo: f.correo.trim(), programa: nombrePrograma(f.programa, false) });
     } catch (e) {
@@ -107,6 +107,10 @@ export default function Formulario({ programaInicial = '' }: { programaInicial?:
         <span>Autorizo el uso de mis datos para atender mi solicitud de admisión. <Link href="/privacidad/">Uso de mis datos</Link></span>
       </label>
       {err.acepta && <small className="error">{err.acepta}</small>}
+      <label className="check">
+        <input type="checkbox" checked={f.promociones} onChange={(e) => set('promociones', e.target.checked)} />
+        <span>Quiero recibir novedades de los programas de posgrado <span className="opcional">(opcional)</span></span>
+      </label>
       {err.general && <p className="error">{err.general}</p>}
       <button className="btn btn-pri btn-full btn-lg" disabled={enviando}>{enviando ? 'Enviando…' : 'Solicitar información'}</button>
       <p className="seguridad"><ShieldCheck size={14} /> Protegido contra bots con Cloudflare Turnstile</p>

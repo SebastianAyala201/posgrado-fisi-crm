@@ -1,7 +1,7 @@
 'use client';
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { AlarmClock, ArrowRight, BellRing, Clock, Target, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { AlarmClock, ArrowRight, BellRing, Clock, Sparkles, Target, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { metricas, LINEA_BASE } from '@/lib/metricas';
 import { nombrePrograma } from '@/lib/domain/catalogos';
@@ -9,7 +9,8 @@ import { BarrasVerticales, Tendencia } from '@/components/graficos';
 import { EtapaBadge, Kpi, fecha, nombreCompleto } from '@/components/ui';
 
 export default function Dashboard() {
-  const { interesados, sesion } = useStore();
+  const { interesados, sesion, predicciones } = useStore();
+  const pr = predicciones?.pronostico;
   const m = useMemo(() => metricas(interesados), [interesados]);
   const maxEmbudo = m.embudo[0]?.valor || 1;
   const dif = m.conversion - LINEA_BASE;
@@ -27,7 +28,7 @@ export default function Dashboard() {
       <div className="kpis">
         <Kpi icono={<Users size={16} />} etiqueta="Interesados" valor={m.total} detalle="registrados en el proceso" />
         <Kpi icono={<Target size={16} />} etiqueta="Postulantes" valor={m.postulantes} detalle={`se inscribieron · ${m.admitidos} admitidos`} />
-        <Kpi icono={<TrendingUp size={16} />} etiqueta="Conversión" valor={`${m.conversion} %`} detalle={`${dif >= 0 ? '+' : ''}${dif} pts frente a la línea base (${LINEA_BASE} %)`} acento />
+        <Kpi icono={<TrendingUp size={16} />} etiqueta="Conversión" valor={`${m.conversion} %`} detalle={pr ? `proceso en curso · proyección IA: ${pr.conversion_proyectada} % (base ${LINEA_BASE} %)` : `${dif >= 0 ? '+' : ''}${dif} pts frente a la línea base (${LINEA_BASE} %)`} acento />
         <Kpi icono={<Clock size={16} />} etiqueta="Primera respuesta" valor={`${m.promResp} h`} detalle="tiempo promedio" />
       </div>
 
@@ -35,6 +36,14 @@ export default function Dashboard() {
         <Link href="/portal/embudo/" className="alerta">
           <AlarmClock size={20} />
           <span><b>{m.sinAtender.length} interesado{m.sinAtender.length > 1 ? 's' : ''} sin atender</b> por más de 48 horas</span>
+          <ArrowRight size={18} />
+        </Link>
+      )}
+
+      {pr && (
+        <Link href="/portal/analitica/" className="alerta alerta-ia">
+          <Sparkles size={20} />
+          <span><b>Proyección IA: {pr.postulantes_proyectados} postulantes ({pr.conversion_proyectada} %)</b> · {pr.abiertos_por_nivel.alta} interesados con probabilidad alta esperan seguimiento</span>
           <ArrowRight size={18} />
         </Link>
       )}

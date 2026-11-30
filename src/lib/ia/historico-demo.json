@@ -1,0 +1,29 @@
+[
+ {
+  "proceso": "2025-II",
+  "vigente": false,
+  "interesados": 1000,
+  "postulantes": 241,
+  "admitidos": 149,
+  "conversion": 24.1,
+  "mediana_horas_primera_respuesta": 31.6
+ },
+ {
+  "proceso": "2026-I",
+  "vigente": false,
+  "interesados": 1000,
+  "postulantes": 262,
+  "admitidos": 174,
+  "conversion": 26.2,
+  "mediana_horas_primera_respuesta": 31.5
+ },
+ {
+  "proceso": "2026-II",
+  "vigente": false,
+  "interesados": 1000,
+  "postulantes": 268,
+  "admitidos": 151,
+  "conversion": 26.8,
+  "mediana_horas_primera_respuesta": 32.9
+ }
+]

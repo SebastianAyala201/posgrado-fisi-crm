@@ -442,3 +442,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .fab { right: 16px; bottom: 16px; }
   .chat { right: 16px; bottom: 88px; }
 }
+
+/* ===== IA y Analítica (semana 15) ===== */
+.pred-grande { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.pred-grande .prob { font-size: 22px; }
+.pred-grande .prob-bar { width: 120px; height: 9px; }
+.nivel-alta { --c: var(--ok); text-transform: capitalize; }
+.nivel-media { --c: var(--warn); text-transform: capitalize; }
+.nivel-baja { --c: var(--bad); text-transform: capitalize; }
+.pad-x { padding: 0 22px 8px; }
+.mt { margin-top: 22px; }
+.kpis-5 { grid-template-columns: repeat(5, 1fr); }
+.matriz { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: center; margin-top: 10px; }
+.matriz > b { text-align: center; font-weight: 700; }
+.celda { display: grid; place-items: center; padding: 18px 8px; border-radius: 12px; font-size: 26px; font-weight: 800; }
+.celda small { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.celda.ok { background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.celda.mal { background: color-mix(in srgb, var(--bad) 11%, transparent); }
+.importancia { list-style: none; display: grid; gap: 9px; margin-top: 6px; }
+.importancia li { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 18px; gap: 10px; align-items: center; font-size: 13.5px; }
+.imp-barra { height: 8px; background: var(--surface-2); border-radius: 8px; overflow: hidden; }
+.imp-barra span { display: block; height: 100%; border-radius: 8px; }
+.imp-barra .pos { background: var(--ok); }
+.imp-barra .neg { background: var(--bad); }
+@media (max-width: 1100px) { .kpis-5 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 720px) { .kpis-5 { grid-template-columns: repeat(2, 1fr); } .bn-item span { font-size: 10.5px; } }
+.alerta-ia { background: var(--teal-soft); color: var(--teal); border-color: color-mix(in srgb, var(--teal) 30%, transparent); }

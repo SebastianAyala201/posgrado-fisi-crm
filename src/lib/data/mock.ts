@@ -27,6 +27,7 @@ const NOTAS = [
   'No contestó la llamada; se reintentará.',
   'Preguntó por fechas del examen de admisión.',
 ];
+const MENSAJES = ['¿Cuándo empiezan las clases?', '¿Los horarios son compatibles si trabajo?', '¿Qué requisitos piden para postular?', '¿Hay becas para egresados de San Marcos?'];
 const CAMINO: EtapaId[] = ['nuevo', 'contactado', 'seguimiento', 'inscrito', 'examen', 'entrevista', 'admitido'];
 const dias = (d: number) => new Date(HOY.getTime() - d * 86_400_000).toISOString();
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -76,6 +77,8 @@ export function generarInteresados(n = 60, semilla = 40): Interesado[] {
       programa: pick(PROGRAMAS).id,
       canal,
       medio,
+      mensaje: r() < 0.45 ? pick(MENSAJES) : undefined,
+      promociones: r() < 0.55,
       etapa,
       motivo,
       creado: dias(creado),

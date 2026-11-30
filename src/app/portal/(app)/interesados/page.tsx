@@ -4,19 +4,18 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, UserPlus, Download } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { CANALES, ETAPAS, PROGRAMAS, nombrePrograma } from '@/lib/domain/catalogos';
-import { probabilidad } from '@/lib/services/ia';
 import { EtapaBadge, Probabilidad, Vacio, fecha, iniciales, nombreCompleto } from '@/components/ui';
 import AltaModal from '@/components/AltaModal';
 
 function Bandeja() {
-  const { interesados } = useStore();
+  const { interesados, predicciones } = useStore();
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState('');
   const [prog, setProg] = useState('');
   const [etp, setEtp] = useState('');
   const [can, setCan] = useState('');
-  const [orden, setOrden] = useState<'reciente' | 'prob'>('reciente');
+  const [orden, setOrden] = useState<'reciente' | 'antiguo' | 'probabilidad'>('reciente');
   const [alta, setAlta] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
@@ -27,9 +26,17 @@ function Bandeja() {
     return interesados
       .filter((x) => !t || nombreCompleto(x).toLowerCase().includes(t) || x.correo.includes(t) || x.telefono.includes(t))
       .filter((x) => (!prog || x.programa === prog) && (!etp || x.etapa === etp) && (!can || x.canal === can))
-      .map((x) => ({ x, p: probabilidad(x) }))
-      .sort((a, b) => (orden === 'prob' ? b.p - a.p : new Date(b.x.creado).getTime() - new Date(a.x.creado).getTime()));
-  }, [interesados, q, prog, etp, can, orden]);
+      .map((x) => ({ x, p: predicciones?.leads[x.id] }))
+      .sort((a, b) => {
+        if (orden === 'probabilidad') {
+          // Primero los abiertos con mayor probabilidad: a quién llamar hoy
+          const v = (p?: { nivel: string; probabilidad: number }) => (!p || p.nivel === 'postuló' || p.nivel === 'cerrado' ? -1 : p.probabilidad);
+          return v(b.p) - v(a.p);
+        }
+        const dif = new Date(b.x.creado).getTime() - new Date(a.x.creado).getTime();
+        return orden === 'antiguo' ? -dif : dif;
+      });
+  }, [interesados, predicciones, q, prog, etp, can, orden]);
 
   const copiarCsv = async () => {
     const filas = [['id', 'nombres', 'apellidos', 'correo', 'telefono', 'programa', 'canal', 'etapa', 'motivo', 'registro'],
@@ -54,13 +61,13 @@ function Bandeja() {
         <select value={prog} onChange={(e) => setProg(e.target.value)} aria-label="Programa"><option value="">Todos los programas</option>{PROGRAMAS.map((p) => <option key={p.id} value={p.id}>{p.corto}</option>)}</select>
         <select value={etp} onChange={(e) => setEtp(e.target.value)} aria-label="Etapa"><option value="">Todas las etapas</option>{ETAPAS.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
         <select value={can} onChange={(e) => setCan(e.target.value)} aria-label="Canal"><option value="">Todos los canales</option>{CANALES.map((c) => <option key={c}>{c}</option>)}</select>
-        <select value={orden} onChange={(e) => setOrden(e.target.value as 'reciente' | 'prob')} aria-label="Orden"><option value="reciente">Más recientes</option><option value="prob">Mayor probabilidad (IA)</option></select>
+        <select value={orden} onChange={(e) => setOrden(e.target.value as 'reciente' | 'antiguo' | 'probabilidad')} aria-label="Orden"><option value="reciente">Más recientes</option><option value="antiguo">Más antiguos</option><option value="probabilidad">Mayor probabilidad (IA)</option></select>
       </div>
-      <p className="muted small resultado">{lista.length} de {interesados.length} interesados{filtrando && <> · <button className="link" onClick={() => { setQ(''); setProg(''); setEtp(''); setCan(''); }}>Limpiar filtros</button></>}</p>
+      <p className="muted small resultado">{lista.length} de {interesados.length} interesados · <span title="Calculada por el modelo de Machine Learning">* probabilidad provisional (menos de 14 días)</span>{filtrando && <> · <button className="link" onClick={() => { setQ(''); setProg(''); setEtp(''); setCan(''); }}>Limpiar filtros</button></>}</p>
 
       <div className="card sin-pad">
         <table className="tabla tabla-click">
-          <thead><tr><th>Interesado</th><th>Programa</th><th>Canal</th><th>Etapa</th><th>Prob. de postular</th><th>Registro</th></tr></thead>
+          <thead><tr><th>Interesado</th><th>Programa</th><th>Canal</th><th>Etapa</th><th>Prob. de postular</th><th>Último contacto</th><th>Registro</th></tr></thead>
           <tbody>
             {lista.map(({ x, p }) => (
               <tr key={x.id} onClick={() => router.push(`/portal/interesado/?id=${x.id}`)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && router.push(`/portal/interesado/?id=${x.id}`)}>
@@ -68,7 +75,8 @@ function Bandeja() {
                 <td data-l="Programa">{nombrePrograma(x.programa)}</td>
                 <td data-l="Canal">{x.canal}</td>
                 <td data-l="Etapa"><EtapaBadge id={x.etapa} /></td>
-                <td data-l="Prob."><Probabilidad p={p} /></td>
+                <td data-l="Prob. de postular"><Probabilidad p={p} /></td>
+                <td data-l="Último contacto">{fecha(x.ultimoContacto)}</td>
                 <td data-l="Registro">{fecha(x.creado)}</td>
               </tr>
             ))}

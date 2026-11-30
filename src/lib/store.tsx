@@ -1,10 +1,11 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { repositorio } from './services/repositorio';
+import { MODO_DEMO, repositorio, type Predicciones } from './services/repositorio';
 import type { EtapaId, Interesado, NuevoRegistro, Sesion, TipoInteraccion } from './domain/tipos';
 
 interface Store {
   interesados: Interesado[];
+  predicciones: Predicciones | null;
   cargando: boolean;
   sesion: Sesion | null;
   sesionLista: boolean;
@@ -23,37 +24,49 @@ const CLAVE_SESION = 'crm-sesion';
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [interesados, setInteresados] = useState<Interesado[]>([]);
+  const [predicciones, setPredicciones] = useState<Predicciones | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sesion, setSesion] = useState<Sesion | null>(null);
   const [sesionLista, setSesionLista] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refrescar = useCallback(async () => {
-    try { setInteresados(await repositorio.listar()); setError(null); }
-    catch (e) { setError((e as Error).message); }
+  // Con la API real, la bandeja solo se pide con sesión iniciada (el sitio público no la necesita)
+  const refrescar = useCallback(async (s: Sesion | null) => {
+    if (!MODO_DEMO && !s) { setCargando(false); return; }
+    try {
+      setInteresados(await repositorio.listar());
+      setError(null);
+      repositorio.predicciones().then(setPredicciones).catch(() => setPredicciones(null));
+    } catch (e) { setError((e as Error).message); }
+    finally { setCargando(false); }
   }, []);
 
   useEffect(() => {
-    try { const s = sessionStorage.getItem(CLAVE_SESION); if (s) setSesion(JSON.parse(s)); } catch { /* sin sesión */ }
+    let s: Sesion | null = null;
+    try { const raw = sessionStorage.getItem(CLAVE_SESION); if (raw) s = JSON.parse(raw); } catch { /* sin sesión */ }
+    setSesion(s);
     setSesionLista(true);
-    refrescar().finally(() => setCargando(false));
+    refrescar(s);
   }, [refrescar]);
 
-  const envolver = <A extends unknown[]>(f: (...a: A) => Promise<unknown>) => async (...a: A) => { await f(...a); await refrescar(); };
+  const recargar = () => refrescar(sesion);
+  const envolver = <A extends unknown[]>(f: (...a: A) => Promise<unknown>) => async (...a: A) => { await f(...a); await recargar(); };
 
   const value: Store = {
-    interesados, cargando, sesion, sesionLista, error,
+    interesados, predicciones, cargando, sesion, sesionLista, error,
     login: async (u, c) => {
       const s = await repositorio.login(u, c);
       setSesion(s);
       try { sessionStorage.setItem(CLAVE_SESION, JSON.stringify(s)); } catch { /* */ }
+      setCargando(true);
+      await refrescar(s);
     },
     logout: () => { setSesion(null); try { sessionStorage.removeItem(CLAVE_SESION); } catch { /* */ } },
-    registrar: async (d) => { const r = await repositorio.registrar(d); await refrescar(); return r; },
+    registrar: async (d) => { const r = await repositorio.registrar(d); await recargar(); return r; },
     cambiarEtapa: envolver((id: string, e: EtapaId, m?: string) => repositorio.cambiarEtapa(id, e, m)),
     agregarInteraccion: envolver((id: string, t: TipoInteraccion, x: string) => repositorio.agregarInteraccion(id, t, x)),
     programarRecordatorio: envolver((id: string, f: string | null) => repositorio.programarRecordatorio(id, f)),
-    reiniciarDemo: async () => { repositorio.reiniciar?.(); await refrescar(); },
+    reiniciarDemo: async () => { repositorio.reiniciar?.(); await recargar(); },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

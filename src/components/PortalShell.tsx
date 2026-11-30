@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Users, KanbanSquare, Sparkles, LogOut, Globe, RotateCcw } from 'lucide-react';
+import { LayoutDashboard, Users, KanbanSquare, LogOut, Globe, RotateCcw, Sparkles } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { MODO_DEMO } from '@/lib/services/repositorio';
 import Logo from './Logo';
@@ -11,7 +11,7 @@ const NAV = [
   { href: '/portal/', icon: LayoutDashboard, texto: 'Dashboard' },
   { href: '/portal/interesados/', icon: Users, texto: 'Interesados' },
   { href: '/portal/embudo/', icon: KanbanSquare, texto: 'Embudo' },
-  { href: '/portal/ia/', icon: Sparkles, texto: 'IA' },
+  { href: '/portal/analitica/', icon: Sparkles, texto: 'IA y Analítica' },
 ];
 
 export default function PortalShell({ children }: { children: ReactNode }) {

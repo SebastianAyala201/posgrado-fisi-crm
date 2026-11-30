@@ -41,10 +41,12 @@ export interface Interesado {
   canal: Canal;
   medio: MedioContacto;
   mensaje?: string;
+  promociones?: boolean;
   etapa: EtapaId;
   motivo: string | null;
   creado: string;
   ultimoContacto: string | null;
+  primerContacto?: string | null;
   recordatorio: string | null;
   horasPrimeraRespuesta: number | null;
   interacciones: Interaccion[];
@@ -61,6 +63,7 @@ export interface NuevoRegistro {
   canal: Canal;
   medio: MedioContacto;
   mensaje?: string;
+  promociones?: boolean;
 }
 
 export interface Sesion {
@@ -68,3 +71,35 @@ export interface Sesion {
   nombre: string;
   rol: Rol;
 }
+
+// ---- IA (semana 15) ----
+export interface Factor { factor: string; efecto: 'sube' | 'baja'; peso: number }
+export interface Prediccion {
+  probabilidad: number;
+  nivel: 'alta' | 'media' | 'baja' | 'postuló' | 'cerrado';
+  provisional?: boolean;
+  factores: Factor[];
+}
+export interface Pronostico {
+  interesados: number;
+  postulantes_actuales: number;
+  abiertos: number;
+  postulantes_esperados_de_abiertos: number;
+  postulantes_proyectados: number;
+  conversion_proyectada: number;
+  abiertos_por_nivel: { alta: number; media: number; baja: number };
+}
+export interface ResumenProceso {
+  proceso: string;
+  vigente: boolean;
+  interesados: number;
+  postulantes: number;
+  admitidos: number;
+  conversion: number;
+  mediana_horas_primera_respuesta: number | null;
+}
+export interface Analitica {
+  historico: ResumenProceso[];
+  proyeccion: { proceso: string; avance_calendario: number; interesados_hoy: number; fraccion_historica_a_esta_fecha: number; interesados_esperados_al_cierre: number | null; cierre_inscripciones: string } | null;
+}
+export interface MensajeChat { role: 'user' | 'assistant'; content: string }

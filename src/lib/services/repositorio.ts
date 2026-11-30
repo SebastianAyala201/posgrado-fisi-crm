@@ -1,10 +1,18 @@
 // Patrón Repository: las pantallas dependen de esta interfaz, no de dónde vienen los datos.
 // - RepositorioLocal: modo demo (semana 13), datos de prueba en el navegador.
-// - RepositorioHttp: API de Django REST (semana 14), se activa con NEXT_PUBLIC_API_URL.
+// - RepositorioHttp: API de Django REST (semanas 14-15), se activa con NEXT_PUBLIC_API_URL.
 import { generarInteresados } from '../data/mock';
+import { modeloLocal, predecir, pronosticar, type Modelo } from '../ia/modelo';
+import { responderLocal } from '../ia/asistente';
+import HISTORICO_DEMO from '../ia/historico-demo.json';
+import { esPostulante } from '../domain/catalogos';
+import { ETAPA_API, MOTIVO_API, TIPO_API, leadAInteresado, registroAApi } from './mapeo';
 import { VERSION_CONSENTIMIENTO } from '../domain/catalogos';
 import { puedeMover, requiereMotivo } from '../domain/embudo';
-import type { EtapaId, Interesado, Interaccion, NuevoRegistro, Sesion, TipoInteraccion } from '../domain/tipos';
+import type { Analitica, EtapaId, Interesado, Interaccion, MensajeChat, NuevoRegistro, Prediccion, Pronostico, Sesion, TipoInteraccion } from '../domain/tipos';
+
+export interface Predicciones { pronostico: Pronostico; leads: Record<string, Prediccion> }
+export interface RespuestaChat { respuesta: string; fuente: 'llm' | 'faq' }
 
 export interface Repositorio {
   listar(): Promise<Interesado[]>;
@@ -13,9 +21,14 @@ export interface Repositorio {
   agregarInteraccion(id: string, tipo: TipoInteraccion, texto: string): Promise<Interesado>;
   programarRecordatorio(id: string, fecha: string | null): Promise<Interesado>;
   login(usuario: string, clave: string): Promise<Sesion>;
+  // IA y analítica (semana 15)
+  predicciones(): Promise<Predicciones>;
+  modelo(): Promise<Modelo>;
+  analitica(): Promise<Analitica>;
+  chat(mensajes: MensajeChat[]): Promise<RespuestaChat>;
 }
 
-const CLAVE = 'crm-upg-v5';
+const CLAVE = 'crm-upg-v6';
 const espera = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
 class RepositorioLocal implements Repositorio {
@@ -105,6 +118,34 @@ class RepositorioLocal implements Repositorio {
     throw new Error('Usuario o contraseña incorrectos');
   }
 
+  async predicciones() {
+    const lista = this.datos();
+    const leads = Object.fromEntries(lista.map((x) => [x.id, predecir(x)]));
+    return { leads, pronostico: pronosticar(lista, leads) };
+  }
+
+  async modelo() { return modeloLocal; }
+
+  async analitica(): Promise<Analitica> {
+    const lista = this.datos();
+    const post = lista.filter((x) => esPostulante(x.etapa)).length;
+    const horas = lista.map((x) => x.horasPrimeraRespuesta).filter((h): h is number => h != null).sort((a, b) => a - b);
+    return {
+      historico: [...HISTORICO_DEMO, {
+        proceso: '2027-I', vigente: true, interesados: lista.length, postulantes: post,
+        admitidos: lista.filter((x) => x.etapa === 'admitido').length,
+        conversion: lista.length ? Math.round((post / lista.length) * 1000) / 10 : 0,
+        mediana_horas_primera_respuesta: horas.length ? horas[Math.floor(horas.length / 2)] : null,
+      }],
+      proyeccion: null,
+    };
+  }
+
+  async chat(mensajes: MensajeChat[]) {
+    await espera(500);
+    return { respuesta: responderLocal(mensajes[mensajes.length - 1].content), fuente: 'faq' as const };
+  }
+
   reiniciar() { this.guardar(generarInteresados()); }
 }
 
@@ -116,14 +157,30 @@ class RepositorioHttp implements Repositorio {
       ...init,
       headers: { 'Content-Type': 'application/json', ...(this.token() ? { Authorization: `Bearer ${this.token()}` } : {}), ...init.headers },
     });
+    if (r.status === 401 && ruta !== '/auth/token/' && typeof window !== 'undefined') {
+      // Sesión vencida (el token dura 8 h): se vuelve a pedir el ingreso
+      sessionStorage.removeItem('crm-sesion');
+      if (window.location.pathname.startsWith('/portal')) window.location.href = '/portal/login/';
+    }
     if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || `Error ${r.status}`);
     return r.json();
   }
-  listar() { return this.req<Interesado[]>('/leads/'); }
-  registrar(d: NuevoRegistro) { return this.req<{ id: string }>('/registrations/', { method: 'POST', body: JSON.stringify(d) }); }
-  cambiarEtapa(id: string, etapa: EtapaId, motivo?: string) { return this.req<Interesado>(`/leads/${id}/stage/`, { method: 'POST', body: JSON.stringify({ stage: etapa, loss_reason: motivo }) }); }
-  agregarInteraccion(id: string, tipo: TipoInteraccion, texto: string) { return this.req<Interesado>(`/leads/${id}/notes/`, { method: 'POST', body: JSON.stringify({ kind: tipo, body: texto }) }); }
-  programarRecordatorio(id: string, fecha: string | null) { return this.req<Interesado>(`/leads/${id}/`, { method: 'PATCH', body: JSON.stringify({ follow_up_at: fecha }) }); }
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  async listar() { return (await this.req<any[]>('/leads/')).map(leadAInteresado); }
+  async registrar(d: NuevoRegistro) { return this.req<{ id: string }>('/registrations/', { method: 'POST', body: JSON.stringify(registroAApi(d)) }); }
+  async cambiarEtapa(id: string, etapa: EtapaId, motivo?: string) {
+    return leadAInteresado(await this.req(`/leads/${id}/stage/`, { method: 'POST', body: JSON.stringify({ stage: ETAPA_API[etapa], loss_reason: motivo ? MOTIVO_API[motivo] : '' }) }));
+  }
+  async agregarInteraccion(id: string, tipo: TipoInteraccion, texto: string) {
+    return leadAInteresado(await this.req(`/leads/${id}/notes/`, { method: 'POST', body: JSON.stringify({ kind: TIPO_API[tipo], body: texto }) }));
+  }
+  async programarRecordatorio(id: string, fecha: string | null) {
+    return leadAInteresado(await this.req(`/leads/${id}/`, { method: 'PATCH', body: JSON.stringify({ follow_up_at: fecha }) }));
+  }
+  predicciones() { return this.req<Predicciones>('/ia/predictions/'); }
+  modelo() { return this.req<Modelo>('/ia/model/'); }
+  analitica() { return this.req<Analitica>('/reports/overview/'); }
+  chat(mensajes: MensajeChat[]) { return this.req<RespuestaChat>('/ia/chat/', { method: 'POST', body: JSON.stringify({ messages: mensajes }) }); }
   async login(usuario: string, clave: string) {
     const t = await this.req<{ access: string; name: string; role: 'personal' | 'director' }>('/auth/token/', { method: 'POST', body: JSON.stringify({ username: usuario, password: clave }) });
     return { token: t.access, nombre: t.name, rol: t.role };

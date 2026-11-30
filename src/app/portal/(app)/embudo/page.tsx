@@ -5,9 +5,8 @@ import { BellRing, Search } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { ETAPAS, PROGRAMAS, etapa, nombrePrograma } from '@/lib/domain/catalogos';
 import { puedeMover, requiereMotivo, transicionesPermitidas } from '@/lib/domain/embudo';
-import { probabilidad } from '@/lib/services/ia';
 import type { EtapaId, Interesado } from '@/lib/domain/tipos';
-import { Probabilidad, fecha, nombreCompleto } from '@/components/ui';
+import { fecha, nombreCompleto } from '@/components/ui';
 import MotivoModal from '@/components/MotivoModal';
 
 export default function Embudo() {
@@ -42,7 +41,7 @@ export default function Embudo() {
 
       <div className="kanban">
         {ETAPAS.map((e) => {
-          const items = visibles.filter((x) => x.etapa === e.id).sort((a, b) => probabilidad(b) - probabilidad(a));
+          const items = visibles.filter((x) => x.etapa === e.id).sort((a, b) => new Date(b.creado).getTime() - new Date(a.creado).getTime());
           const valido = arrastrado ? puedeMover(arrastrado.etapa, e.id) : true;
           return (
             <section key={e.id} aria-label={e.nombre}
@@ -63,7 +62,6 @@ export default function Embudo() {
                     <p className="muted small">{nombrePrograma(x.programa)} · {x.canal}</p>
                     {x.motivo && <p className="motivo small">{x.motivo}</p>}
                     {x.recordatorio && <p className={`t-rec${new Date(x.recordatorio) < new Date() ? ' vencido' : ''}`}><BellRing size={13} /> {fecha(x.recordatorio)}</p>}
-                    <Probabilidad p={probabilidad(x)} />
                     {transicionesPermitidas(x.etapa).length > 0 && (
                       <select className="t-mover" value="" onChange={(ev) => mover(x, ev.target.value as EtapaId)} aria-label={`Mover a ${nombreCompleto(x)}`}>
                         <option value="" disabled>Mover a…</option>

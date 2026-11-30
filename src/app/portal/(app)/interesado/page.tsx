@@ -2,11 +2,10 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, BellRing, History, Mail, MessageCircle, Phone, ShieldCheck, Sparkles, StickyNote } from 'lucide-react';
+import { ArrowLeft, BellRing, BrainCircuit, History, Mail, MessageCircle, Phone, ShieldCheck, StickyNote } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { TIPOS_INTERACCION, esCerrada, esPostulante, etapa, nombrePrograma } from '@/lib/domain/catalogos';
+import { TIPOS_INTERACCION, esCerrada, etapa, nombrePrograma } from '@/lib/domain/catalogos';
 import { requiereMotivo, transicionesPermitidas } from '@/lib/domain/embudo';
-import { predecir } from '@/lib/services/ia';
 import type { EtapaId, TipoInteraccion } from '@/lib/domain/tipos';
 import { EtapaBadge, Probabilidad, Vacio, fecha, fechaHora, iniciales, nombreCompleto } from '@/components/ui';
 import MotivoModal from '@/components/MotivoModal';
@@ -15,7 +14,7 @@ const MEDIO = { correo: 'Correo', whatsapp: 'WhatsApp', llamada: 'Llamada' };
 
 function Ficha() {
   const id = useSearchParams().get('id') ?? '';
-  const { interesados, cambiarEtapa, agregarInteraccion, programarRecordatorio } = useStore();
+  const { interesados, predicciones, cambiarEtapa, agregarInteraccion, programarRecordatorio } = useStore();
   const x = interesados.find((i) => i.id === id);
   const [tipo, setTipo] = useState<TipoInteraccion>('WhatsApp');
   const [texto, setTexto] = useState('');
@@ -24,8 +23,8 @@ function Ficha() {
 
   if (!x) return <div className="pagina"><Vacio>No encontramos a este interesado. <Link href="/portal/interesados/" className="link">Volver a la bandeja</Link></Vacio></div>;
 
-  const pred = predecir(x);
   const destinos = transicionesPermitidas(x.etapa);
+  const pred = predicciones?.leads[x.id];
   const mover = (e: EtapaId) => (requiereMotivo(e) ? setMotivoPara(true) : cambiarEtapa(x.id, e));
   const registrar = async (ev: React.FormEvent) => { ev.preventDefault(); if (!texto.trim()) return; await agregarInteraccion(x.id, tipo, texto.trim()); setTexto(''); };
   const sinCorreo = x.correo.endsWith('.local');
@@ -62,22 +61,27 @@ function Ficha() {
             {x.motivo && <p className="motivo">Motivo de no conversión: <b>{x.motivo}</b></p>}
           </section>
 
+          {pred && pred.nivel !== 'cerrado' && pred.nivel !== 'postuló' && (
+            <section className="card">
+              <h2><BrainCircuit size={18} /> Probabilidad de postular</h2>
+              <div className="pred-grande"><Probabilidad p={pred} /><span className={`badge nivel-${pred.nivel}`}>{pred.nivel}</span></div>
+              {pred.factores.length > 0 && (
+                <ul className="factores-lista">
+                  {pred.factores.map((f) => <li key={f.factor}><span className={f.efecto}>{f.efecto === 'sube' ? '▲' : '▼'}</span>{f.factor}</li>)}
+                </ul>
+              )}
+              <p className="muted small">
+                {pred.provisional ? 'Provisional: el modelo mira los primeros 14 días y este interesado aún no los cumple. ' : ''}
+                Modelo de regresión logística entrenado con procesos anteriores. Es una ayuda para priorizar, no una decisión.
+              </p>
+            </section>
+          )}
+
           <section className="card">
             <h2><BellRing size={18} /> Recordatorio</h2>
             <input type="date" aria-label="Fecha del próximo seguimiento" value={x.recordatorio ? x.recordatorio.slice(0, 10) : ''} disabled={esCerrada(x.etapa)}
               onChange={(e) => programarRecordatorio(x.id, e.target.value ? new Date(`${e.target.value}T09:00:00-05:00`).toISOString() : null)} />
             <p className="muted small">{x.recordatorio ? `Próximo seguimiento: ${fecha(x.recordatorio)}` : 'Sin seguimiento programado'}</p>
-          </section>
-
-          <section className="card card-ia">
-            <h2><Sparkles size={18} /> Predicción IA</h2>
-            {esPostulante(x.etapa) ? <p><b>Ya postuló.</b> La predicción se usa antes de la inscripción.</p> : <Probabilidad p={pred.p} />}
-            {!esPostulante(x.etapa) && pred.factores.length > 0 && (
-              <ul className="factores-lista">
-                {pred.factores.map((f) => <li key={f.texto}><span className={f.efecto > 0 ? 'sube' : 'baja'}>{f.efecto > 0 ? '▲' : '▼'}</span>{f.texto}</li>)}
-              </ul>
-            )}
-            <p className="muted small">Modelo de demostración. En la semana 15 lo reemplaza el endpoint <code>/predict</code>.</p>
           </section>
 
           <section className="card">

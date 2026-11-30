@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BrainCircuit, CheckCircle2, ChevronDown, Code2, Database, GraduationCap, Lock, ShieldCheck, Telescope, Workflow, Network } from 'lucide-react';
 import Logo from '@/components/Logo';
-import Asistente from '@/components/Asistente';
 import Formulario from '@/components/Formulario';
+import Asistente from '@/components/Asistente';
 import { PROGRAMAS } from '@/lib/domain/catalogos';
 
 const ICONOS: Record<string, typeof Code2> = { mgti: Workflow, msw: Code2, mia: BrainCircuit, madi: Database, mcs: ShieldCheck, dis: Network, ddt: Telescope };
@@ -63,7 +63,7 @@ export default function Inicio() {
             <div className="hero-visual" aria-hidden="true">
               <div className="hv-card hv-1"><GraduationCap size={22} /><div><b>5</b><span>maestrías</span></div></div>
               <div className="hv-card hv-2"><Telescope size={22} /><div><b>2</b><span>doctorados</span></div></div>
-              <div className="hv-card hv-3"><BrainCircuit size={22} /><div><b>IA</b><span>en el centro de la oferta</span></div></div>
+              <div className="hv-card hv-3"><Workflow size={22} /><div><b>3 etapas</b><span>inscripción, evaluación y entrevista</span></div></div>
               <svg className="hv-red" viewBox="0 0 400 400">
                 {[[60, 80], [200, 40], [330, 110], [110, 220], [260, 230], [360, 300], [150, 350], [40, 320]].map(([x, y], i, a) =>
                   a.slice(i + 1).filter((_, j) => (i + j) % 3 !== 1).map(([x2, y2], j) => <line key={`${i}-${j}`} x1={x} y1={y} x2={x2} y2={y2} />))}
@@ -146,6 +146,7 @@ export default function Inicio() {
           </div>
         </section>
       </main>
+      <Asistente />
 
       <footer className="sitio-footer">
         <div className="contenedor footer-fila">
@@ -154,7 +155,6 @@ export default function Inicio() {
           <p className="footer-nota">Prototipo académico · Tendencias de Arquitectura de Software · Grupo 9 · <Link href="/privacidad/">Uso de datos</Link></p>
         </div>
       </footer>
-      <Asistente />
     </div>
   );
 }
