@@ -1,0 +1,30 @@
+# Integración continua: en cada cambio a main (o pull request) GitHub revisa
+# que el código compile sin errores ANTES de que Vercel lo publique.
+name: CI frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar tipos (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Compilar la aplicación
+        run: npm run build
